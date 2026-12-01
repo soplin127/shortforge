@@ -48,6 +48,9 @@ def _check_choice(name: str, value: str, allowed: tuple[str, ...]) -> None:
         raise ConfigError(f"{name} must be one of {allowed}, got {value!r}")
 
 
+MAX_PITCH_PCT = 50.0  # keeps the pitch factor within [0.5, 1.5]
+
+
 @dataclass(frozen=True)
 class UniqSettings:
     resolution_enabled: bool = True
@@ -91,6 +94,8 @@ class UniqSettings:
             raise ConfigError("Target resolution must use even numbers")
         if self.speed.min <= 0.5 or self.speed.max >= 2.0:
             raise ConfigError("Speed must stay within (0.5, 2.0)")
+        if self.pitch_pct.min < -MAX_PITCH_PCT or self.pitch_pct.max > MAX_PITCH_PCT:
+            raise ConfigError(f"pitch_pct must be within [-{MAX_PITCH_PCT:g}, {MAX_PITCH_PCT:g}]")
         if self.trim_start.min < 0 or self.trim_end.min < 0:
             raise ConfigError("Trim values must be non-negative")
         if not self.fps_choices or any(f <= 0 or f > 120 for f in self.fps_choices):
