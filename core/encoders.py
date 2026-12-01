@@ -23,6 +23,7 @@ AUTO_ORDER = {
 }
 DEFAULT_VAAPI_DEVICE = "/dev/dri/renderD128"
 TEST_TIMEOUT_S = 20
+MAX_QP = 51  # H.264 quantiser range is 0..51
 
 
 def vaapi_device() -> str:
@@ -49,11 +50,12 @@ def video_codec_args(key: str, crf: int, preset: str, strip_sei: bool) -> list[s
         return ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", str(crf),
                 "-b:v", "0", "-profile:v", "high", "-pix_fmt", "yuv420p"]
     if key == "qsv":
-        return ["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", str(crf),
+        # ICQ quality is 1..51; 0 is rejected by the driver.
+        return ["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", str(max(1, crf)),
                 "-pix_fmt", "nv12"]
     if key == "amf":
         return ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp",
-                "-qp_i", str(crf), "-qp_p", str(crf + 2), "-pix_fmt", "yuv420p"]
+                "-qp_i", str(crf), "-qp_p", str(min(crf + 2, MAX_QP)), "-pix_fmt", "yuv420p"]
     if key == "vaapi":
         return ["-c:v", "h264_vaapi", "-qp", str(crf)]
     if key == "videotoolbox":
