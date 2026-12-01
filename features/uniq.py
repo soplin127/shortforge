@@ -10,6 +10,7 @@ from core.filtergraph import AUDIO_FORMAT, AUDIO_RATE, even, fmt, fps_rational
 EQ_BAND_FREQS = (120, 400, 1000, 3000, 8000)
 EQ_BANDS_PER_FILE = 2
 MAX_OUTPUT_FPS = 60.0
+ATEMPO_MIN, ATEMPO_MAX = 0.5, 2.0  # range every ffmpeg build accepts per filter
 
 
 @dataclass(frozen=True)
@@ -155,11 +156,26 @@ def source_audio_filters(params: UniqParams, out_duration: float) -> list[str]:
         filters.append(f"equalizer=f={freq}:t=q:w=1:g={fmt(gain, 2)}")
     if params.pitch != 1.0:
         filters += [f"asetrate={int(round(AUDIO_RATE * params.pitch))}", f"aresample={AUDIO_RATE}"]
-    tempo = params.speed / params.pitch
-    if abs(tempo - 1.0) > 1e-4:
-        filters.append(f"atempo={fmt(tempo, 6)}")
+    filters += atempo_chain(params.speed / params.pitch)
     filters += pad_audio_to(out_duration)
     return filters
+
+
+def atempo_chain(tempo: float) -> list[str]:
+    """Split a tempo factor into ``atempo`` filters that each stay within [0.5, 2.0]."""
+    if tempo <= 0:
+        raise ValueError(f"tempo must be positive, got {tempo}")
+    if abs(tempo - 1.0) <= 1e-4:
+        return []
+    factors = []
+    while tempo > ATEMPO_MAX:
+        factors.append(ATEMPO_MAX)
+        tempo /= ATEMPO_MAX
+    while tempo < ATEMPO_MIN:
+        factors.append(ATEMPO_MIN)
+        tempo /= ATEMPO_MIN
+    factors.append(tempo)
+    return [f"atempo={fmt(f, 6)}" for f in factors]
 
 
 def pad_audio_to(duration: float) -> list[str]:
