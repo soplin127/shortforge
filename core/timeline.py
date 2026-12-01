@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 MIN_SEGMENT = 0.05  # seconds; shorter source pieces are merged away
 MAX_CLOCK_PARTS = 3  # HH:MM:SS
+CLOCK_BASE = 60  # minutes and seconds after the leading part must stay below this
 
 
 class TimeSpecError(ValueError):
@@ -44,8 +45,13 @@ def _parse_clock(text: str) -> float:
     if text.startswith(("-", "+")):
         raise TimeSpecError(f"Время в формате ЧЧ:ММ:СС не может быть со знаком: '{text}'")
     seconds = 0.0
-    for part in parts:
-        seconds = seconds * 60 + float(part)
+    for i, part in enumerate(parts):
+        value = float(part)
+        if value < 0 or part.strip().startswith(("-", "+")):
+            raise TimeSpecError(f"Части времени не могут быть со знаком: '{text}'")
+        if i > 0 and value >= CLOCK_BASE:
+            raise TimeSpecError(f"Минуты и секунды должны быть меньше 60: '{text}'")
+        seconds = seconds * CLOCK_BASE + value
     return seconds
 
 
