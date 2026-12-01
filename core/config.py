@@ -173,6 +173,8 @@ class MusicSettings:
             raise ConfigError("music.duck_threshold must be within (0, 1]")
         if self.fade_in < 0 or self.fade_out < 0:
             raise ConfigError("music fades must be non-negative")
+        if self.enabled and not self.path.strip():
+            raise ConfigError("music.path is required when music is enabled")
 
 
 SUB_POSITIONS = ("bottom", "center", "top")
